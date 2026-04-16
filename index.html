@@ -1,0 +1,1914 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Torn Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<style>
+  :root{
+    --bg-0:#000000; --bg-1:#0d0d0d; --bg-2:#1a1a1a; --bg-3:#262626;
+    --fg:#00ff41; --fg-dim:#00cc33;
+    --accent:#00ff41; --accent-2:#00dd33;
+    --ok:#22c55e; --warn:#f59e0b; --err:#ef4444;
+    --border:rgba(0,255,65,0.15);
+    --shadow:0 10px 30px rgba(0,0,0,0.8);
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color:var(--fg);
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(34,211,238,0.18), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(34,211,238,0.18), transparent 60%),
+      linear-gradient(180deg, #0a0a0a, #050505 100%);
+    background-attachment: fixed;
+    min-height:100vh;
+  }
+  header{position:sticky; top:0; z-index:20; backdrop-filter: blur(10px); background: rgba(0,0,0,0.85); border-bottom:1px solid var(--border); width:100%}
+  .header-inner{width:100%; padding:14px 16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .logo{display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:0.3px}
+  .logo .dot{width:28px;height:28px;border-radius:8px; background: conic-gradient(from 210deg, var(--accent), var(--accent-2), var(--accent)); box-shadow: 0 0 20px rgba(0,255,65,0.8)}
+  .spacer{flex:1}
+  button, .btn{
+    background: linear-gradient(180deg, var(--bg-3), var(--bg-2)); color:var(--fg);
+    border:1px solid var(--border); border-radius:10px; padding:8px 14px; cursor:pointer; font-size:14px;
+    transition: transform .08s ease, border-color .15s ease;
+  }
+  button:hover{border-color:rgba(255,255,255,0.22)}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.5; cursor:not-allowed}
+  .btn-primary{background: linear-gradient(180deg, #00ff41, #00cc33); color: #000000; border-color: rgba(0,255,65,0.6); box-shadow: 0 8px 24px rgba(0,255,65,0.25)}
+  .btn-ghost{background:transparent}
+  .btn-danger{background: linear-gradient(180deg,#e0434f,#b8303b); border-color:rgba(239,68,68,0.5)}
+  .status{display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--fg-dim); padding:4px 10px; border:1px solid var(--border); border-radius:999px; background: rgba(255,255,255,0.03)}
+  .status .pill{width:8px;height:8px;border-radius:50%;background:var(--warn)}
+  .status.ok .pill{background:var(--ok)}
+  .status.err .pill{background:var(--err)}
+
+  main{
+    position: relative;
+    width: 100%;
+    padding: 20px 16px;
+  }
+  .grid{
+    position: relative;
+    width: 100%;
+    min-height: 600px;
+  }
+  .widget{
+    position: absolute;
+    background: linear-gradient(180deg, rgba(26,36,69,0.95), rgba(18,26,51,0.95));
+    border:1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow:hidden; display:flex; flex-direction:column; min-height: 70px;
+    --custom-width: auto;
+    --custom-height: auto;
+    user-select: none;
+  }
+  .widget[style*="--custom-width"]{
+    width: var(--custom-width) !important;
+  }
+  .widget[style*="--custom-height"] .w-body{
+    max-height: var(--custom-height) !important;
+  }
+  .widget.size-sm{grid-column: unset}
+  .widget.size-md{grid-column: unset}
+  .widget.size-lg{grid-column: unset}
+  .widget.size-xl{grid-column: unset}
+  @media (max-width: 900px){
+    .widget, .widget.size-sm, .widget.size-md, .widget.size-lg{grid-column: span 12}
+  }
+  .widget.resizing{
+    z-index: 100;
+    box-shadow: 0 0 0 2px var(--accent), var(--shadow);
+  }
+  .w-resize{
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 24px;
+    height: 24px;
+    cursor: nwse-resize;
+    background: linear-gradient(135deg, transparent 50%, var(--accent) 50%);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    border-radius: 0 0 var(--radius) 0;
+    z-index: 10;
+  }
+  .widget:hover .w-resize{
+    opacity: 0.6;
+  }
+  .w-resize:hover{
+    opacity: 1 !important;
+  }
+  .widget.custom-sized{
+    height: var(--custom-height) !important;
+  }
+  .widget.custom-sized .w-body{
+    max-height: none;
+  }
+  .w-head{display:flex; align-items:center; gap:10px; padding:6px 12px; border-bottom:1px solid var(--border); background: rgba(255,255,255,0.02)}
+  .w-head .drag{cursor:grab; color:var(--fg-dim); padding:4px 6px; border-radius:6px}
+  .w-head .drag:hover{background:rgba(255,255,255,0.06); color:var(--fg)}
+  .w-title{font-weight:600; font-size:14px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .w-actions{display:flex; gap:6px}
+  .icon-btn{background:transparent; border:1px solid transparent; color:var(--fg-dim); padding:4px 8px; border-radius:8px; font-size:12px}
+  .icon-btn:hover{border-color:var(--border); color:var(--fg)}
+  .w-body{padding:12px; flex:1; overflow:auto; font-size:13px;}
+  .w-meta{font-size:11px; color:var(--fg-dim); padding:8px 12px; border-top:1px dashed var(--border); display:flex; justify-content:space-between; gap:10px}
+  .kv{display:grid; grid-template-columns: max-content 1fr; gap:6px 12px}
+  .kv .k{color:var(--fg-dim)}
+  .kv .v{color:var(--fg); word-break:break-word}
+  pre.json{margin:0; white-space:pre-wrap; word-break:break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; color:#d8e0ff; background: rgba(0,0,0,0.25); padding:10px; border-radius:10px; border:1px solid var(--border)}
+  .loading{color:var(--fg-dim); font-style:italic}
+  .error-box{background: rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.35); color:#ffd1d4; padding:10px; border-radius:10px; font-size:12px}
+  .empty{text-align:center; padding:60px 20px; color:var(--fg-dim); border:1px dashed var(--border); border-radius: var(--radius); background: rgba(255,255,255,0.02)}
+
+  .modal-backdrop{position:fixed; inset:0; background: rgba(4,6,15,0.7); backdrop-filter: blur(6px); display:none; align-items:center; justify-content:center; z-index:50; padding:20px}
+  .modal-backdrop.open{display:flex}
+  .modal{width: 100%; max-width: 680px; background: linear-gradient(180deg, #1a2345, #121a33); border:1px solid var(--border); border-radius:16px; box-shadow: var(--shadow); max-height: 90vh; display:flex; flex-direction:column}
+  .modal.wide{max-width: 820px}
+  .modal-head{padding:16px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px}
+  .modal-head h3{margin:0; font-size:16px}
+  .modal-body{padding:16px 18px; overflow:auto}
+  .modal-foot{padding:14px 18px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px}
+  label{display:block; font-size:12px; color:var(--fg-dim); margin-bottom:6px; margin-top:12px}
+  label:first-child{margin-top:0}
+  input[type=text], input[type=password], input[type=number], select, textarea{
+    width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border);
+    background: rgba(0,0,0,0.25); color:var(--fg); font-size:13px; font-family:inherit;
+  }
+  textarea{min-height:70px; resize:vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+  input:focus, select:focus, textarea:focus{outline:none; border-color: var(--accent)}
+  .hint{font-size:11px; color:var(--fg-dim); margin-top:4px}
+  .row-3{display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px}
+
+  .api-list{display:flex; flex-direction:column; gap:8px; margin-top:8px}
+  .api-row{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background: rgba(0,0,0,0.2)}
+  .api-row .api-name{font-weight:600; font-size:13px}
+  .api-row .api-url{font-size:11px; color:var(--fg-dim); font-family: ui-monospace, monospace; word-break:break-all}
+  .api-row .grow{flex:1; min-width:0}
+  .method-pill{font-size:10px; padding:2px 6px; border-radius:6px; background:rgba(124,92,255,0.2); color:#c9bfff; border:1px solid rgba(124,92,255,0.3)}
+  .api-editor{border:1px solid var(--border); border-radius:12px; padding:14px; background: rgba(0,0,0,0.2); margin-top:12px}
+  .api-editor h4{margin:0 0 8px 0; font-size:13px}
+  .kbd{display:inline-block; font-family: ui-monospace, monospace; font-size:11px; background: rgba(124,92,255,0.18); color:#d6cdff; border:1px solid rgba(124,92,255,0.3); padding:1px 6px; border-radius:5px}
+
+  .debug{position:fixed; bottom:0; left:0; right:0; max-height:40vh; z-index:30; background: rgba(6,9,22,0.96); border-top:1px solid var(--border); display:none; flex-direction:column}
+  .debug.open{display:flex}
+  .debug-head{display:flex; align-items:center; gap:10px; padding:8px 14px; border-bottom:1px solid var(--border); font-size:12px; color:var(--fg-dim)}
+  .debug-body{overflow:auto; padding:8px 14px; font-family: ui-monospace, monospace; font-size:12px}
+  .log-line{padding:3px 0; border-bottom:1px dashed rgba(255,255,255,0.04); white-space:pre-wrap; word-break:break-word}
+  .log-info{color:#c9d4ff} .log-warn{color:#fcd34d} .log-err{color:#fca5a5} .log-dbg{color:#9aa5c7}
+  .tag{display:inline-block; padding:1px 6px; border-radius:6px; font-size:10px; background: rgba(255,255,255,0.08); margin-right:6px}
+  .sortable-ghost{opacity:0.4}
+  .sortable-drag{transform:rotate(1deg)}
+
+  /* Tabella campi nel widget */
+  .fields-table{border-collapse:collapse; width:100%; font-size:12px}
+  .fields-table th, .fields-table td{padding:6px 10px; text-align:left; vertical-align:top; border-bottom:1px solid var(--border)}
+  .fields-table.vert th{color:var(--fg-dim); font-weight:500; width:40%; white-space:nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+  .fields-table.vert td{color:var(--fg); word-break:break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+  .fields-table.horiz th{color:var(--fg-dim); font-weight:500; white-space:nowrap; font-family: ui-monospace, monospace; font-size:11px; background:rgba(255,255,255,0.03)}
+  .fields-table.horiz td{color:var(--fg); white-space:nowrap; font-family: ui-monospace, monospace}
+
+  /* Field picker nel form widget */
+  .picker{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px}
+  .picker-col{border:1px solid var(--border); border-radius:10px; background:rgba(0,0,0,0.2); display:flex; flex-direction:column; min-height:200px; max-height:320px}
+  .picker-col h5{margin:0; padding:8px 10px; font-size:12px; color:var(--fg-dim); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:6px}
+  .picker-col h5 .count{margin-left:auto; font-size:11px; opacity:.8}
+  .picker-search{padding:8px 10px; border-bottom:1px solid var(--border)}
+  .picker-search input{padding:6px 10px; font-size:12px}
+  .picker-list{flex:1; overflow:auto; padding:6px 6px 8px}
+  .picker-item{
+    display:flex; align-items:center; gap:6px; padding:5px 8px; border-radius:6px;
+    font-family: ui-monospace, monospace; font-size:11.5px; cursor:pointer;
+    border:1px solid transparent;
+  }
+  .picker-item:hover{background:rgba(255,255,255,0.04); border-color:var(--border)}
+  .picker-item .pname{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .picker-item .pval{color:var(--fg-dim); font-size:10.5px; max-width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .picker-item.selected{opacity:.45}
+  .picker-item .picker-handle{cursor:grab; color:var(--fg-dim); padding:0 2px}
+  .picker-item .picker-x{cursor:pointer; color:var(--fg-dim); padding:0 4px; border-radius:4px}
+  .picker-item .picker-x:hover{background:rgba(239,68,68,0.15); color:#ffd1d4}
+  .picker-empty{padding:10px; font-size:11px; color:var(--fg-dim); text-align:center}
+  .picker-actions{display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap}
+  .picker-actions .spacer{flex:1}
+
+  /* Rename inline in lista selezionati */
+  .picker-item--sel{align-items:center}
+  .picker-label-wrap{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+  .picker-subpath{
+    font-size:10px; color:var(--fg-dim); opacity:.8;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    font-family: ui-monospace, monospace;
+  }
+  .rename-input{
+    width:100%; padding:4px 8px; border-radius:6px; border:1px solid var(--accent);
+    background: rgba(0,0,0,0.4); color:var(--fg);
+    font-family: inherit; font-size:12px;
+  }
+  .rename-input:focus{outline:none; border-color: var(--accent-2); box-shadow:0 0 0 2px rgba(34,211,238,0.15)}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="logo"><div class="dot"></div><div>Torn Dashboard</div></div>
+    <span id="apiStatus" class="status"><span class="pill"></span><span id="apiStatusText">API key mancante</span></span>
+    <span id="apisCount" class="status"><span class="pill" style="background:var(--accent-2)"></span><span id="apisCountText">0 API configurate</span></span>
+    <div class="spacer"></div>
+    <button id="btnAddWidget">+ Widget</button>
+    <button id="btnRefreshAll" title="Aggiorna tutti i widget">↻ Aggiorna</button>
+    <button id="btnConfigApis" title="Configuratore API">⚙ API</button>
+    <button id="btnApiKey" title="Chiave API">🔑 Key</button>
+    <button id="btnExport" class="btn-ghost" title="Esporta configurazione">⬇</button>
+    <button id="btnImport" class="btn-ghost" title="Importa configurazione">⬆</button>
+    <button id="btnToggleDebug" class="btn-ghost" title="Console debug">🛠</button>
+  </div>
+</header>
+
+<main>
+  <div id="grid" class="grid"></div>
+  <div id="empty" class="empty" style="display:none; margin-top:20px"></div>
+</main>
+
+<div id="modalApiKey" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head"><h3>🔑 Chiave API Torn</h3></div>
+    <div class="modal-body">
+      <label for="apiKeyInput">API Key</label>
+      <input id="apiKeyInput" type="password" placeholder="Inserisci la tua Torn API key" autocomplete="off" />
+      <div class="hint">
+        Salvata localmente nel browser. Viene iniettata automaticamente in ogni URL configurato
+        sostituendo il placeholder <span class="kbd">{API_KEY}</span>; se non presente, viene aggiunta come parametro <span class="kbd">key=</span> per URL Torn.
+      </div>
+      <label style="margin-top:14px"><input id="apiKeyShow" type="checkbox" /> Mostra chiave</label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost" data-close>Annulla</button>
+      <button id="apiKeyClear" class="btn-danger">Cancella</button>
+      <button id="apiKeySave" class="btn-primary">Salva</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalApis" class="modal-backdrop">
+  <div class="modal wide">
+    <div class="modal-head"><h3>⚙ Configuratore API</h3></div>
+    <div class="modal-body">
+      <div>
+        <div style="display:flex; align-items:center; gap:10px">
+          <strong style="font-size:13px">API configurate</strong>
+          <span id="apiListCount" class="status"><span class="pill" style="background:var(--accent-2)"></span><span>0</span></span>
+          <div class="spacer" style="flex:1"></div>
+          <button id="btnNewApi" class="btn-primary">+ Nuova API</button>
+        </div>
+        <div id="apiList" class="api-list"></div>
+      </div>
+
+      <div id="apiEditor" class="api-editor" style="display:none">
+        <h4 id="apiEditorTitle">Nuova API</h4>
+        <label for="apiName">Nome</label>
+        <input id="apiName" type="text" placeholder="Es. Io - Profilo" />
+
+        <label for="apiMethod">Metodo</label>
+        <select id="apiMethod">
+          <option value="GET" selected>GET</option>
+        </select>
+
+        <label for="apiUrl">URL</label>
+        <textarea id="apiUrl" placeholder="https://api.torn.com/v2/user?selections=profile,bars&key={API_KEY}"></textarea>
+        <div class="hint">
+          Usa il placeholder <span class="kbd">{API_KEY}</span> dove vuoi inserire la tua chiave.
+          Se l'URL è Torn e il placeholder è assente, viene aggiunto come <span class="kbd">key=</span>.
+          Per URL non-Torn la chiave è iniettata solo se il placeholder è presente.
+        </div>
+
+        <label>Preview URL (chiave mascherata)</label>
+        <input id="apiPreview" type="text" readonly style="opacity:.8" />
+
+        <div class="modal-foot" style="padding:14px 0 0 0; border:0">
+          <button class="btn-ghost" id="apiEditCancel">Annulla</button>
+          <button class="btn-danger" id="apiEditDelete" style="display:none">Elimina</button>
+          <button class="btn-primary" id="apiEditSave">Salva API</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost" data-close>Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalWidget" class="modal-backdrop">
+  <div class="modal wide">
+    <div class="modal-head"><h3 id="widgetModalTitle">Configura widget</h3></div>
+    <div class="modal-body">
+      <label for="wName">Nome del widget</label>
+      <input id="wName" type="text" placeholder="Es. I miei dati base" />
+
+      <label for="wApiId">API configurata</label>
+      <select id="wApiId"></select>
+      <div id="wApiHint" class="hint"></div>
+
+      <div class="row-3">
+        <div>
+          <label for="wRefresh">Auto-refresh (sec)</label>
+          <input id="wRefresh" type="number" min="0" step="5" value="60" />
+          <div class="hint">0 = disattivato</div>
+        </div>
+        <div>
+          <label for="wGridWidth">Larghezza (colonne)</label>
+          <select id="wGridWidth">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+          </select>
+        </div>
+        <div>
+          <label for="wGridHeight">Altezza (righe 10px)</label>
+          <select id="wGridHeight">
+            <option value="10">10</option>
+            <option value="20">20</option>
+            <option value="30" selected>30</option>
+            <option value="40">40</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label for="wDisplay">Visualizzazione (se nessun campo selezionato)</label>
+        <select id="wDisplay">
+          <option value="auto" selected>Auto (smart)</option>
+          <option value="json">JSON (raw)</option>
+          <option value="kv">Chiave/Valore</option>
+        </select>
+      </div>
+
+      <label for="wPath">Path di estrazione (opzionale)</label>
+      <input id="wPath" type="text" placeholder="es. profile oppure bars.energy" />
+      <div class="hint">Estrae solo una porzione del JSON, applicata <strong>prima</strong> della selezione campi sotto.</div>
+
+      <div style="margin-top:20px; padding:14px; background:rgba(0,255,65,0.05); border:1px solid rgba(0,255,65,0.15); border-radius:8px">
+        <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px">
+          <span style="flex:1; font-weight:600">Colori personalizzati</span>
+          <button type="button" id="wColorsReset" class="btn" style="padding:4px 8px; font-size:12px">Reset</button>
+        </label>
+        <div class="row-3">
+          <div>
+            <label for="wHeaderTextColor">Testo header</label>
+            <input id="wHeaderTextColor" type="color" value="#00ff41" />
+            <input id="wHeaderTextColorHex" type="text" maxlength="7" placeholder="#00ff41" style="width:100%; margin-top:4px; font-size:12px" />
+          </div>
+          <div>
+            <label for="wHeaderBgColor">Sfondo header</label>
+            <input id="wHeaderBgColor" type="color" value="#0d0d0d" />
+            <input id="wHeaderBgColorHex" type="text" maxlength="7" placeholder="#0d0d0d" style="width:100%; margin-top:4px; font-size:12px" />
+          </div>
+        </div>
+        <div class="row-3" style="margin-top:10px">
+          <div>
+            <label for="wTableTextColor">Testo tabella</label>
+            <input id="wTableTextColor" type="color" value="#00ff41" />
+            <input id="wTableTextColorHex" type="text" maxlength="7" placeholder="#00ff41" style="width:100%; margin-top:4px; font-size:12px" />
+          </div>
+          <div>
+            <label for="wTableBgColor">Sfondo tabella</label>
+            <input id="wTableBgColor" type="color" value="#0d0d0d" />
+            <input id="wTableBgColorHex" type="text" maxlength="7" placeholder="#0d0d0d" style="width:100%; margin-top:4px; font-size:12px" />
+          </div>
+        </div>
+        <div class="row-3" style="margin-top:10px">
+          <div>
+            <label for="wTableHeaderTextColor">Testo intestazione tabella</label>
+            <input id="wTableHeaderTextColor" type="color" value="#00ff41" />
+            <input id="wTableHeaderTextColorHex" type="text" maxlength="7" placeholder="#00ff41" style="width:100%; margin-top:4px; font-size:12px" />
+          </div>
+          <div>
+            <label for="wTableHeaderBgColor">Sfondo intestazione tabella</label>
+            <input id="wTableHeaderBgColor" type="color" value="#1a1a1a" />
+            <input id="wTableHeaderBgColorHex" type="text" maxlength="7" placeholder="#1a1a1a" style="width:100%; margin-top:4px; font-size:12px" />
+          </div>
+        </div>
+      </div>
+
+      <label style="display:flex; align-items:center; gap:10px; margin-top:18px">
+        <span style="flex:1">Selezione e ordine dei campi</span>
+        <select id="wOrientation" style="width:auto">
+          <option value="vertical" selected>Orientamento: Verticale</option>
+          <option value="horizontal">Orientamento: Orizzontale</option>
+        </select>
+      </label>
+
+      <div class="picker-actions">
+        <button type="button" id="btnLoadPreview">↻ Carica anteprima</button>
+        <span id="previewStatus" class="hint" style="margin:0"></span>
+        <div class="spacer"></div>
+        <button type="button" class="btn-ghost" id="btnClearSelected">Svuota selezionati</button>
+      </div>
+
+      <div class="picker">
+        <div class="picker-col">
+          <h5>Disponibili <span class="count" id="availCount">0</span></h5>
+          <div class="picker-search"><input id="availSearch" type="text" placeholder="Filtra (es. bars, energy)" /></div>
+          <div class="picker-list" id="availList">
+            <div class="picker-empty">Premi <strong>↻ Carica anteprima</strong> per esplorare i campi della risposta API.</div>
+          </div>
+        </div>
+        <div class="picker-col">
+          <h5>Selezionati (trascina per ordinare) <span class="count" id="selCount">0</span></h5>
+          <div class="picker-list" id="selList">
+            <div class="picker-empty">Nessun campo selezionato. Lo widget userà la visualizzazione automatica.</div>
+          </div>
+        </div>
+      </div>
+      <div class="hint" style="margin-top:6px">
+        Puoi anche aggiungere un path manualmente nella casella "Disponibili" e premere <strong>Invio</strong> (utile se il path attuale non è ancora visibile in anteprima).
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost" data-close>Annulla</button>
+      <button id="widgetDelete" class="btn-danger" style="display:none">Elimina</button>
+      <button id="widgetSave" class="btn-primary">Salva</button>
+    </div>
+  </div>
+</div>
+
+<div id="debug" class="debug">
+  <div class="debug-head">
+    <strong>🛠 Debug log</strong>
+    <span class="spacer" style="flex:1"></span>
+    <button class="btn-ghost" id="btnClearLogs">Pulisci</button>
+    <button class="btn-ghost" id="btnCloseDebug">Chiudi</button>
+  </div>
+  <div id="debugBody" class="debug-body"></div>
+</div>
+
+<input type="file" id="fileImport" accept="application/json" style="display:none" />
+
+<script>
+(function(){
+  'use strict';
+
+  /* Logger */
+  const MAX_LOGS = 500;
+  const logs = [];
+  const L = { DBG:'dbg', INFO:'info', WARN:'warn', ERR:'err' };
+  function fmtTime(d){
+    const p = n => String(n).padStart(2,'0');
+    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3,'0')}`;
+  }
+  function log(level, scope, message, data){
+    const entry = { t:new Date(), level, scope, message, data };
+    logs.push(entry); if(logs.length>MAX_LOGS) logs.shift();
+    const prefix = `[${fmtTime(entry.t)}] [${level.toUpperCase()}] [${scope}]`;
+    const args = data!==undefined ? [prefix,message,data] : [prefix,message];
+    try{
+      if(level===L.ERR) console.error(...args);
+      else if(level===L.WARN) console.warn(...args);
+      else if(level===L.DBG) console.debug(...args);
+      else console.log(...args);
+    }catch(_){}
+    renderLogLine(entry);
+  }
+  const logger = {
+    debug:(s,m,d)=>log(L.DBG,s,m,d),
+    info: (s,m,d)=>log(L.INFO,s,m,d),
+    warn: (s,m,d)=>log(L.WARN,s,m,d),
+    error:(s,m,d)=>log(L.ERR,s,m,d),
+  };
+  window.addEventListener('error',(e)=>logger.error('window','Uncaught',{message:e.message,filename:e.filename,lineno:e.lineno}));
+  window.addEventListener('unhandledrejection',(e)=>logger.error('window','Unhandled rejection',{reason:String(e.reason)}));
+  function renderLogLine(entry){
+    const body = document.getElementById('debugBody');
+    if(!body) return;
+    const div = document.createElement('div');
+    div.className = `log-line log-${entry.level}`;
+    const dataStr = entry.data!==undefined ? ' '+safeStringify(entry.data) : '';
+    div.innerHTML = `<span class="tag">${fmtTime(entry.t)}</span><span class="tag">${entry.scope}</span>${esc(entry.message)}${dataStr?' <span style="opacity:.8">'+esc(dataStr)+'</span>':''}`;
+    body.appendChild(div);
+    body.scrollTop = body.scrollHeight;
+  }
+  function safeStringify(v){ try{ return typeof v==='string'?v:JSON.stringify(v); }catch(_){ return '[unserializable]'; } }
+  function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  /* Storage */
+  const K_KEY='torn.apiKey', K_APIS='torn.apis', K_WIDGETS='torn.widgets', K_UI='torn.ui', K_SCHEMA='torn.schema', K_BACKUP='torn.backup.v1';
+  const SCHEMA_VERSION = 5;
+
+  /* Grid system */
+  const GRID_COLS = 6;
+  const GRID_ROW_HEIGHT = 10; // pixels
+  let GRID_COL_WIDTH = 0; // calcolato al runtime
+
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){ logger.error('storage','setItem failed',{k,error:String(e)}); } }
+  function lsDel(k){ try{ localStorage.removeItem(k); }catch(_){} }
+
+  function migrate(){
+    const current = Number(lsGet(K_SCHEMA)||0);
+    if(current === SCHEMA_VERSION) return;
+
+    // v0/v1 -> v2: reset distruttivo (lo schema dei widget cambiò radicalmente)
+    if(current < 2){
+      logger.warn('migrate',`Schema ${current} -> 2: reset distruttivo (backup in ${K_BACKUP})`);
+      const backup = { at:new Date().toISOString(), fromSchema:current, widgets:lsGet(K_WIDGETS), apis:lsGet(K_APIS) };
+      lsSet(K_BACKUP, JSON.stringify(backup));
+      lsDel(K_WIDGETS); lsDel(K_APIS); lsDel('torn.seeded');
+    }
+
+    // v2 -> v3: non distruttiva. Aggiunge campi 'fields' (vuoto = comportamento auto) e
+    // 'orientation' (default 'vertical'). Nessun dato esistente viene rimosso.
+    if(current < 3){
+      logger.info('migrate','Schema 2 -> 3: aggiunta fields[] e orientation (non distruttiva)');
+      try{
+        const raw = lsGet(K_WIDGETS);
+        if(raw){
+          const arr = JSON.parse(raw);
+          if(Array.isArray(arr)){
+            const upgraded = arr.map(w => ({
+              ...w,
+              fields: Array.isArray(w.fields) ? w.fields : [],
+              orientation: w.orientation === 'horizontal' ? 'horizontal' : 'vertical',
+            }));
+            lsSet(K_WIDGETS, JSON.stringify(upgraded));
+          }
+        }
+      }catch(e){ logger.error('migrate','Upgrade widgets v2->v3 fallito',{error:String(e)}); }
+    }
+
+    // v3 -> v4: non distruttiva. Aggiunge fieldLabels:{} (mappa path->etichetta custom).
+    if(current < 4){
+      logger.info('migrate','Schema 3 -> 4: aggiunta fieldLabels{} (non distruttiva)');
+      try{
+        const raw = lsGet(K_WIDGETS);
+        if(raw){
+          const arr = JSON.parse(raw);
+          if(Array.isArray(arr)){
+            const upgraded = arr.map(w => ({
+              ...w,
+              fieldLabels: (w.fieldLabels && typeof w.fieldLabels === 'object' && !Array.isArray(w.fieldLabels)) ? w.fieldLabels : {},
+            }));
+            lsSet(K_WIDGETS, JSON.stringify(upgraded));
+          }
+        }
+      }catch(e){ logger.error('migrate','Upgrade widgets v3->v4 fallito',{error:String(e)}); }
+    }
+
+    // v4 -> v5: non distruttiva. Aggiunge gridX, gridY, gridW, gridH (posizionamento assoluto su griglia).
+    if(current < 5){
+      logger.info('migrate','Schema 4 -> 5: aggiunta posizionamento griglia (non distruttiva)');
+      try{
+        const raw = lsGet(K_WIDGETS);
+        if(raw){
+          const arr = JSON.parse(raw);
+          if(Array.isArray(arr)){
+            let row = 0, col = 0;
+            const upgraded = arr.map(w => {
+              // Assegna posizioni default basate su ordine e size
+              const size = w.size || 'md';
+              const colSpan = size === 'sm' ? 2 : size === 'lg' ? 3 : size === 'xl' ? 6 : 2; // default md=2 cols
+              if(col + colSpan > GRID_COLS){ col = 0; row += 2; }
+              const gridW = Math.min(colSpan, GRID_COLS);
+              const result = { ...w, gridX: col, gridY: row, gridW, gridH: 8 };
+              col += gridW;
+              return result;
+            });
+            lsSet(K_WIDGETS, JSON.stringify(upgraded));
+          }
+        }
+      }catch(e){ logger.error('migrate','Upgrade widgets v4->v5 fallito',{error:String(e)}); }
+    }
+
+    lsSet(K_SCHEMA, String(SCHEMA_VERSION));
+    logger.info('migrate','Migrazione completata',{to:SCHEMA_VERSION});
+  }
+
+  function loadApiKey(){ return lsGet(K_KEY) || ''; }
+  function saveApiKey(v){ if(v) lsSet(K_KEY,v); else lsDel(K_KEY); logger.info('storage', v?'API key salvata':'API key rimossa'); }
+  function loadApis(){
+    try{
+      const raw=lsGet(K_APIS); if(!raw) return [];
+      const arr=JSON.parse(raw); if(!Array.isArray(arr)) throw new Error('apis non array');
+      return arr.filter(validateApi);
+    }catch(e){ logger.error('storage','Parse apis',{error:String(e)}); return []; }
+  }
+  function saveApis(list){ lsSet(K_APIS, JSON.stringify(list)); logger.debug('storage','APIs salvate',{count:list.length}); }
+  function loadWidgets(){
+    try{
+      const raw=lsGet(K_WIDGETS); if(!raw) return [];
+      const arr=JSON.parse(raw); if(!Array.isArray(arr)) throw new Error('widgets non array');
+      return arr.filter(validateWidget);
+    }catch(e){ logger.error('storage','Parse widgets',{error:String(e)}); return []; }
+  }
+  function saveWidgets(list){ lsSet(K_WIDGETS, JSON.stringify(list)); logger.debug('storage','Widgets salvati',{count:list.length}); }
+  function loadUI(){ try{ return JSON.parse(lsGet(K_UI)||'{}')||{}; }catch(_){ return {}; } }
+  function saveUI(ui){ lsSet(K_UI, JSON.stringify(ui)); }
+
+  function validateApi(a){
+    return a && typeof a==='object' && typeof a.id==='string' && a.id
+      && typeof a.name==='string' && typeof a.url==='string' && a.url.trim();
+  }
+  function validateWidget(w){
+    return w && typeof w==='object' && typeof w.id==='string' && w.id
+      && typeof w.name==='string' && typeof w.apiId==='string';
+  }
+  function uid(prefix){ return (prefix||'x_') + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
+
+  /* State */
+  migrate();
+  const state = {
+    apiKey: loadApiKey(),
+    apis: loadApis(),
+    widgets: loadWidgets(),
+    ui: loadUI(),
+    timers: new Map(),
+    inflight: new Map(),
+  };
+
+  /* URL build */
+  function isTornUrl(url){
+    try { return new URL(url.replaceAll('{API_KEY}','X')).hostname.endsWith('api.torn.com'); }
+    catch(_){ return false; }
+  }
+  function buildRealUrl(urlTpl){
+    if(!state.apiKey) throw new Error('API key mancante. Impostala dal pulsante 🔑 Key.');
+    if(urlTpl.includes('{API_KEY}')) return urlTpl.replaceAll('{API_KEY}', encodeURIComponent(state.apiKey));
+    if(isTornUrl(urlTpl)){
+      const sep = urlTpl.includes('?') ? '&' : '?';
+      return urlTpl + sep + 'key=' + encodeURIComponent(state.apiKey);
+    }
+    return urlTpl;
+  }
+  function buildMaskedUrl(urlTpl){
+    if(!urlTpl) return '';
+    if(urlTpl.includes('{API_KEY}')) return urlTpl.replaceAll('{API_KEY}','***');
+    if(isTornUrl(urlTpl)){
+      const sep = urlTpl.includes('?') ? '&' : '?';
+      return urlTpl + sep + 'key=***';
+    }
+    return urlTpl;
+  }
+
+  /* Fetch
+     NB: non usiamo AbortController/signal perché in alcuni ambienti (iframe sandbox,
+     estensioni, runner che proxyano fetch via postMessage) AbortSignal non è
+     strutturalmente clonabile e rompe il fetch con:
+       "Failed to execute 'postMessage' on 'Window': AbortSignal object could not be cloned."
+     Al suo posto, usiamo un "request token" per widget: le risposte di richieste
+     non più correnti vengono semplicemente scartate nel chiamante (loadWidget). */
+  class StaleResponse extends Error { constructor(){ super('stale'); this.name='StaleResponse'; } }
+
+  async function fetchApiById(apiId, widgetId){
+    const api = state.apis.find(a => a.id === apiId);
+    if(!api) throw new Error('API non configurata o eliminata');
+    const realUrl = buildRealUrl(api.url);
+    const safeUrl = buildMaskedUrl(api.url);
+
+    // Genera un token per questa richiesta; se widgetId presente, registra come "ultimo"
+    const token = uid('req_');
+    if(widgetId) state.inflight.set(widgetId, token);
+
+    logger.info('api',`Fetch "${api.name}"`,{url:safeUrl,token,origin:location.origin,protocol:location.protocol});
+    const t0 = performance.now();
+    let res;
+    try{
+      // Niente header custom: una richiesta GET "plain" è CORS-safe e NON scatena preflight OPTIONS.
+      // Aggiungere header come Accept: application/json la trasformerebbe in richiesta "non-simple"
+      // in alcune interpretazioni, e può portare a "Failed to fetch" se il server non gestisce OPTIONS.
+      res = await fetch(realUrl);
+    }catch(e){
+      // "Failed to fetch" è generico: il browser non espone la causa per motivi di sicurezza.
+      // Cause tipiche: CORS, protocollo file://, iframe sandbox senza rete, DNS, offline.
+      const diag = {
+        apiId,
+        error: String(e),
+        errorName: e && e.name,
+        origin: location.origin,
+        protocol: location.protocol,
+        online: typeof navigator!=='undefined' ? navigator.onLine : 'n/d',
+      };
+      logger.error('api','Network error (fetch failed)', diag);
+      let hint = '';
+      if(location.protocol === 'file:'){
+        hint = ' — stai aprendo il file via file://, il browser blocca fetch esterni. Aprilo tramite un server HTTP locale (es. "python3 -m http.server").';
+      } else if(typeof navigator!=='undefined' && navigator.onLine === false){
+        hint = ' — il browser risulta offline.';
+      } else {
+        hint = ' — probabile CORS o ambiente iframe-sandbox. Controlla la DevTools Network/Console del browser per il motivo esatto.';
+      }
+      throw new Error('Errore di rete: '+e.message+hint);
+    }
+    // Se nel frattempo è partita un'altra richiesta per lo stesso widget, scarta
+    if(widgetId && state.inflight.get(widgetId) !== token){
+      logger.debug('api','Stale response scartata',{apiId,widgetId,token});
+      throw new StaleResponse();
+    }
+    if(widgetId) state.inflight.delete(widgetId);
+    const dt = Math.round(performance.now()-t0);
+    if(!res.ok){
+      logger.error('api',`HTTP ${res.status}`,{apiId,status:res.status});
+      throw new Error(`HTTP ${res.status} ${res.statusText}`);
+    }
+    let data;
+    try{ data = await res.json(); }
+    catch(e){ logger.error('api','JSON parse fallito',{apiId,error:String(e)}); throw new Error('Risposta non JSON'); }
+    if(data && typeof data==='object' && data.error){
+      logger.warn('api','Torn error',{apiId,error:data.error});
+      throw new Error(`Torn API error ${data.error.code ?? '?'}: ${data.error.error || 'errore'}`);
+    }
+    logger.info('api',`OK "${api.name}" in ${dt}ms`);
+    return data;
+  }
+
+  function extractPath(obj, path){
+    if(!path) return obj;
+    try{ return path.split('.').reduce((acc,k)=> acc==null ? acc : acc[k], obj); }
+    catch(e){ logger.warn('render','path error',{path,error:String(e)}); return undefined; }
+  }
+
+  /* Notazione path: 'a.b' per oggetti, 'a[0]' per indici array, combinabili: 'arr[0].name'
+     Estrae il valore da un path con tale notazione. Restituisce undefined se non trovato. */
+  function getByDotPath(obj, path){
+    if(!path) return obj;
+    if(obj == null) return undefined;
+    // Tokenize: split su '.' e su '[N]'
+    const tokens = [];
+    const re = /([^.\[\]]+)|\[(\d+)\]/g;
+    let m;
+    while((m = re.exec(path)) !== null){
+      tokens.push(m[1] !== undefined ? m[1] : Number(m[2]));
+    }
+    let cur = obj;
+    for(const t of tokens){
+      if(cur == null) return undefined;
+      cur = cur[t];
+    }
+    return cur;
+  }
+
+  /* Enumera tutti i path "foglia" di un oggetto JSON, con limiti per evitare esplosioni
+     (oggetti enormi). Ritorna array di stringhe. */
+  function enumeratePaths(obj, opts){
+    const o = Object.assign({ maxPaths: 2000, maxArrayItems: 50, maxDepth: 8 }, opts||{});
+    const out = [];
+    function walk(node, prefix, depth){
+      if(out.length >= o.maxPaths) return;
+      if(depth > o.maxDepth){
+        if(prefix) out.push(prefix);
+        return;
+      }
+      if(node === null || typeof node !== 'object'){
+        if(prefix) out.push(prefix);
+        return;
+      }
+      if(Array.isArray(node)){
+        if(node.length === 0){ if(prefix) out.push(prefix); return; }
+        const limit = Math.min(node.length, o.maxArrayItems);
+        for(let i=0; i<limit; i++){
+          walk(node[i], `${prefix}[${i}]`, depth+1);
+          if(out.length >= o.maxPaths) return;
+        }
+        if(node.length > limit && prefix){
+          out.push(`${prefix}[…+${node.length-limit}]`); // marker informativo
+        }
+        return;
+      }
+      const keys = Object.keys(node);
+      if(keys.length === 0){ if(prefix) out.push(prefix); return; }
+      for(const k of keys){
+        const next = prefix ? `${prefix}.${k}` : k;
+        walk(node[k], next, depth+1);
+        if(out.length >= o.maxPaths) return;
+      }
+    }
+    walk(obj, '', 0);
+    // Filtra eventuali marker "[…+N]" per la lista selezionabile (informativi soltanto)
+    return out.filter(p => !p.includes('[…+'));
+  }
+
+  /* Grid unit conversions */
+  function gridToPixels(gridX, gridY, gridW, gridH){
+    if(GRID_COL_WIDTH === 0) initGridDimensions();
+    return {
+      left: gridX * GRID_COL_WIDTH,
+      top: gridY * GRID_ROW_HEIGHT,
+      width: gridW * GRID_COL_WIDTH,
+      height: gridH * GRID_ROW_HEIGHT
+    };
+  }
+  function pixelsToGrid(left, top, width, height){
+    if(GRID_COL_WIDTH === 0) initGridDimensions();
+    const snapGridX = Math.round(left / GRID_COL_WIDTH);
+    const snapGridY = Math.round(top / GRID_ROW_HEIGHT);
+    const snapGridW = Math.max(1, Math.round(width / GRID_COL_WIDTH));
+    const snapGridH = Math.max(1, Math.round(height / GRID_ROW_HEIGHT));
+    return { x: Math.max(0, Math.min(snapGridX, GRID_COLS - snapGridW)), y: Math.max(0, snapGridY), w: snapGridW, h: snapGridH };
+  }
+
+  /* Rendering */
+  const grid = document.getElementById('grid');
+  const emptyEl = document.getElementById('empty');
+
+  function render(){
+    grid.innerHTML = '';
+    if(state.widgets.length === 0){
+      emptyEl.style.display = 'block';
+      emptyEl.innerHTML = state.apis.length === 0
+        ? 'Per iniziare: 1) imposta la <strong>🔑 Key</strong>, 2) crea le tue <strong>⚙ API</strong>, 3) aggiungi <strong>+ Widget</strong>.'
+        : 'Nessun widget. Clicca <strong>+ Widget</strong> per aggiungerne uno.';
+    } else {
+      emptyEl.style.display = 'none';
+      for(const w of state.widgets) grid.appendChild(renderWidget(w));
+    }
+    updateHeaderStatus();
+  }
+
+  function renderWidget(w){
+    const el = document.createElement('section');
+    el.className = 'widget size-' + (w.size||'md');
+    el.dataset.id = w.id;
+    const api = state.apis.find(a => a.id === w.apiId);
+
+    // Posizionamento assoluto basato su griglia
+    if(!w.gridX && w.gridX !== 0) w.gridX = 0;
+    if(!w.gridY && w.gridY !== 0) w.gridY = 0;
+    if(!w.gridW || w.gridW < 1) w.gridW = 2;
+    if(!w.gridH || w.gridH < 1) w.gridH = 8;
+    
+    const pos = gridToPixels(w.gridX, w.gridY, w.gridW, w.gridH);
+    el.style.left = pos.left + 'px';
+    el.style.top = pos.top + 'px';
+    el.style.width = pos.width + 'px';
+    el.style.height = pos.height + 'px';
+    
+    // Dimensioni custom (legacy, ora usa grid)
+    if(w.customWidth && w.customWidth!=='auto') el.style.setProperty('--custom-width', w.customWidth);
+    if(w.customHeight && w.customHeight!=='auto'){
+      el.style.setProperty('--custom-height', w.customHeight);
+      el.classList.add('custom-sized');
+    }
+
+    const head = document.createElement('div');
+    head.className = 'w-head';
+    // Applica colori personalizzati
+    const colors = w.colors || {};
+    if(colors.headerText) head.style.color = colors.headerText;
+    if(colors.headerBg) head.style.backgroundColor = colors.headerBg;
+    head.innerHTML = `
+      <div class="drag" title="Trascina per riordinare">⠿</div>
+      <div class="w-title">${esc(w.name||'(senza nome)')}</div>
+      <div class="w-actions">
+        <button class="icon-btn" data-act="refresh" title="Aggiorna">↻</button>
+        <button class="icon-btn" data-act="edit" title="Modifica">✎</button>
+        <button class="icon-btn" data-act="delete" title="Elimina">🗑</button>
+      </div>`;
+    const body = document.createElement('div');
+    body.className = 'w-body';
+    // Applica colori della tabella
+    if(colors.tableText) body.style.color = colors.tableText;
+    if(colors.tableBg) body.style.backgroundColor = colors.tableBg;
+    body.innerHTML = '<div class="loading">Caricamento…</div>';
+    const resizeHandle = document.createElement('div');
+    resizeHandle.className = 'w-resize';
+
+    el.append(head, body, resizeHandle);
+    head.querySelector('[data-act="refresh"]').addEventListener('click', ()=> refreshWidget(w.id));
+    head.querySelector('[data-act="edit"]').addEventListener('click', ()=> openWidgetEditor(w.id));
+    head.querySelector('[data-act="delete"]').addEventListener('click', ()=> deleteWidget(w.id));
+    
+    // Drag per muovere widget sulla griglia
+    const dragHandle = head.querySelector('.drag');
+    dragHandle.addEventListener('mousedown', (e) => startDragWidget(e, w, el));
+    
+    // Resize handle
+    resizeHandle.addEventListener('mousedown', (e)=> startResize(e, w, el));
+
+    loadWidget(w);
+    scheduleRefresh(w);
+    return el;
+  }
+
+  function setBody(id, html){
+    const el = grid.querySelector(`.widget[data-id="${CSS.escape(id)}"] .w-body`);
+    if(el){
+      el.innerHTML = html;
+      // Riapplica colori personalizzati
+      const w = state.widgets.find(x => x.id === id);
+      if(w && w.colors){
+        if(w.colors.tableText) el.style.color = w.colors.tableText;
+        if(w.colors.tableBg) el.style.backgroundColor = w.colors.tableBg;
+      }
+    }
+  }
+  function setTs(id, text){
+    // Footer rimosso, non fare nulla
+  }
+
+  async function loadWidget(w){
+    const api = state.apis.find(a => a.id === w.apiId);
+    if(!api){
+      setBody(w.id, '<div class="error-box">L\'API configurata per questo widget non esiste più. Modifica il widget e scegline una.</div>');
+      setTs(w.id,'—');
+      return;
+    }
+    setBody(w.id, '<div class="loading">Caricamento…</div>');
+    try{
+      const raw = await fetchApiById(api.id, w.id);
+      const data = extractPath(raw, w.path);
+      setBody(w.id, renderData(data, w));
+      setTs(w.id, 'Aggiornato ' + new Date().toLocaleTimeString());
+    }catch(e){
+      if(e && e.name==='StaleResponse') return;
+      setBody(w.id, `<div class="error-box"><strong>Errore:</strong> ${esc(e.message)}</div>`);
+      setTs(w.id, 'Errore alle ' + new Date().toLocaleTimeString());
+    }
+  }
+
+  function renderData(data, w){
+    const fields = Array.isArray(w.fields) ? w.fields : [];
+    const labels = (w.fieldLabels && typeof w.fieldLabels === 'object') ? w.fieldLabels : {};
+    if(data === undefined) return `<div class="error-box">Path "<code>${esc(w.path||'')}</code>" non trovato.</div>`;
+
+    if(fields.length > 0){
+      const orientation = w.orientation === 'horizontal' ? 'horizontal' : 'vertical';
+      return renderSelectedFields(data, fields, labels, orientation, w.colors || {});
+    }
+
+    const mode = w.display || 'auto';
+    if(mode === 'json') return `<pre class="json">${esc(pretty(data))}</pre>`;
+    if(mode === 'kv')   return renderKV(flatten(data));
+    if(data!==null && typeof data==='object' && !Array.isArray(data)){
+      const flat = flatten(data);
+      if(Object.keys(flat).length && Object.keys(flat).length<=40) return renderKV(flat);
+    }
+    return `<pre class="json">${esc(pretty(data))}</pre>`;
+  }
+  function fmtCellValue(v){
+    if(v === undefined) return '—';
+    if(v === null) return 'null';
+    if(typeof v === 'object') return pretty(v);
+    return String(v);
+  }
+  function labelFor(path, labels){
+    const l = labels && labels[path];
+    return (typeof l === 'string' && l.trim()) ? l : path;
+  }
+  function renderSelectedFields(data, fields, labels, orientation, colors={}){
+    if(orientation === 'horizontal'){
+      const headerStyle = `style="${colors.tableHeaderText ? `color:${colors.tableHeaderText}` : ''};${colors.tableHeaderBg ? `background-color:${colors.tableHeaderBg}` : ''}"`;
+      const cellStyle = colors.tableText ? `style="color:${colors.tableText}"` : '';
+      const ths = fields.map(p => `<th title="${esc(p)}" ${headerStyle}>${esc(labelFor(p,labels))}</th>`).join('');
+      const tds = fields.map(p => `<td ${cellStyle}>${esc(fmtCellValue(getByDotPath(data,p)))}</td>`).join('');
+      return `<div style="overflow:auto"><table class="fields-table horiz"><thead><tr>${ths}</tr></thead><tbody><tr>${tds}</tr></tbody></table></div>`;
+    }
+    const headerStyle = `style="${colors.tableHeaderText ? `color:${colors.tableHeaderText}` : ''};${colors.tableHeaderBg ? `background-color:${colors.tableHeaderBg}` : ''}"`;
+    const cellStyle = colors.tableText ? `style="color:${colors.tableText}"` : '';
+    const rows = fields.map(p => {
+      const v = getByDotPath(data, p);
+      return `<tr><th title="${esc(p)}" ${headerStyle}>${esc(labelFor(p,labels))}</th><td ${cellStyle}>${esc(fmtCellValue(v))}</td></tr>`;
+    }).join('');
+    return `<table class="fields-table vert"><tbody>${rows}</tbody></table>`;
+  }
+  function pretty(v){ try{ return JSON.stringify(v,null,2); }catch(_){ return String(v); } }
+  function flatten(obj, prefix='', out={}){
+    if(obj===null || typeof obj!=='object'){ out[prefix||'value']=obj; return out; }
+    if(Array.isArray(obj)){
+      if(obj.length===0){ out[prefix||'array']='[]'; return out; }
+      if(obj.every(v => typeof v!=='object' || v===null)){ out[prefix||'array']=obj.join(', '); return out; }
+      obj.forEach((v,i)=> flatten(v, prefix?`${prefix}[${i}]`:`[${i}]`, out));
+      return out;
+    }
+    for(const k of Object.keys(obj)) flatten(obj[k], prefix?`${prefix}.${k}`:k, out);
+    return out;
+  }
+  function renderKV(flat){
+    const rows = Object.entries(flat).map(([k,v])=>{
+      let val = v; if(typeof val==='object') val = pretty(val);
+      return `<div class="k">${esc(k)}</div><div class="v">${esc(String(val))}</div>`;
+    }).join('');
+    return rows ? `<div class="kv">${rows}</div>` : '<div class="loading">(nessun dato)</div>';
+  }
+
+  /* Scheduling */
+  function scheduleRefresh(w){
+    clearSchedule(w.id);
+    const sec = Number(w.refresh)||0;
+    if(sec>0){
+      const ms = Math.max(5,sec)*1000;
+      const t = setInterval(()=>{ logger.debug('sched','auto',{id:w.id,sec}); loadWidget(w); }, ms);
+      state.timers.set(w.id,t);
+    }
+  }
+  function clearSchedule(id){
+    const t = state.timers.get(id);
+    if(t){ clearInterval(t); state.timers.delete(id); }
+  }
+  function refreshWidget(id){ const w = state.widgets.find(x=>x.id===id); if(w) loadWidget(w); }
+  function refreshAll(){ logger.info('app','Refresh all'); for(const w of state.widgets) loadWidget(w); }
+
+  /* Drag & Resize */
+  let dragging = null;
+  let resizing = null;
+  
+  function startDragWidget(e, w, el){
+    e.preventDefault();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startLeft = el.offsetLeft;
+    const startTop = el.offsetTop;
+    
+    el.classList.add('resizing'); // usamo stesso stile
+    dragging = { widgetId: w.id, startX, startY, startLeft, startTop, el };
+    
+    const onMouseMove = (e)=> handleDragWidget(e);
+    const onMouseUp = ()=> endDragWidget(onMouseMove, onMouseUp);
+    
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  }
+  function handleDragWidget(e){
+    if(!dragging) return;
+    e.preventDefault();
+    const deltaX = e.clientX - dragging.startX;
+    const deltaY = e.clientY - dragging.startY;
+    
+    const newLeft = dragging.startLeft + deltaX;
+    const newTop = dragging.startTop + deltaY;
+    
+    dragging.el.style.left = newLeft + 'px';
+    dragging.el.style.top = newTop + 'px';
+  }
+  function endDragWidget(onMouseMove, onMouseUp){
+    if(!dragging) return;
+    document.removeEventListener('mousemove', onMouseMove);
+    document.removeEventListener('mouseup', onMouseUp);
+    
+    dragging.el.classList.remove('resizing');
+    const w = state.widgets.find(x => x.id === dragging.widgetId);
+    if(w){
+      // Snappa al grid
+      const grid_data = pixelsToGrid(dragging.el.offsetLeft, dragging.el.offsetTop, dragging.el.offsetWidth, dragging.el.offsetHeight);
+      const newGridX = grid_data.x;
+      const newGridY = grid_data.y;
+      
+      // Controlla collisioni con altri widget
+      const hasCollision = state.widgets.some(other => {
+        if(other.id === w.id) return false; // Ignora se stesso
+        // Controlla se i rettangoli si sovrappongono
+        return newGridX < other.gridX + other.gridW &&
+               newGridX + w.gridW > other.gridX &&
+               newGridY < other.gridY + other.gridH &&
+               newGridY + w.gridH > other.gridY;
+      });
+      
+      if(!hasCollision){
+        w.gridX = newGridX;
+        w.gridY = newGridY;
+      }
+      // Se c'è collisione, mantieni posizione precedente (dragging.initialGridX/Y se disponibile)
+      
+      // Reposiziona al grid
+      const pos = gridToPixels(w.gridX, w.gridY, w.gridW, w.gridH);
+      dragging.el.style.left = pos.left + 'px';
+      dragging.el.style.top = pos.top + 'px';
+      saveWidgets(state.widgets);
+      logger.info('drag','Widget spostato',{id:w.id,gridX:w.gridX,gridY:w.gridY,collision:hasCollision});
+    }
+    dragging = null;
+  }
+  
+  function startResize(e, w, el){
+    // Verifica che il click sia effettivamente sul resize handle
+    if(!e.target.classList.contains('w-resize')) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startWidth = el.offsetWidth;
+    const startHeight = el.offsetHeight;
+    
+    el.classList.add('resizing');
+    resizing = { widgetId: w.id, startX, startY, startWidth, startHeight, el };
+    
+    const onMouseMove = (e)=> handleResize(e);
+    const onMouseUp = ()=> endResize(onMouseMove, onMouseUp);
+    
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  }
+  function handleResize(e){
+    if(!resizing) return;
+    e.preventDefault();
+    const deltaX = e.clientX - resizing.startX;
+    const deltaY = e.clientY - resizing.startY;
+    
+    const newWidth = Math.max(GRID_COL_WIDTH, resizing.startWidth + deltaX);
+    const newHeight = Math.max(GRID_ROW_HEIGHT * 7, resizing.startHeight + deltaY); // min 7 rows
+    
+    resizing.el.style.width = newWidth + 'px';
+    resizing.el.style.height = newHeight + 'px';
+  }
+  function endResize(onMouseMove, onMouseUp){
+    if(!resizing) return;
+    document.removeEventListener('mousemove', onMouseMove);
+    document.removeEventListener('mouseup', onMouseUp);
+    
+    resizing.el.classList.remove('resizing');
+    const w = state.widgets.find(x => x.id === resizing.widgetId);
+    if(w){
+      // Snappa al grid
+      const grid_data = pixelsToGrid(resizing.el.offsetLeft, resizing.el.offsetTop, resizing.el.offsetWidth, resizing.el.offsetHeight);
+      w.gridX = grid_data.x;
+      w.gridY = grid_data.y;
+      w.gridW = grid_data.w;
+      w.gridH = grid_data.h;
+      // Reposiziona al grid
+      const pos = gridToPixels(w.gridX, w.gridY, w.gridW, w.gridH);
+      resizing.el.style.left = pos.left + 'px';
+      resizing.el.style.top = pos.top + 'px';
+      resizing.el.style.width = pos.width + 'px';
+      resizing.el.style.height = pos.height + 'px';
+      saveWidgets(state.widgets);
+      logger.info('resize','Widget ridimensionato',{id:w.id,gridX:w.gridX,gridY:w.gridY,gridW:w.gridW,gridH:w.gridH});
+    }
+    resizing = null;
+  }
+
+  function deleteWidget(id){
+    const w = state.widgets.find(x=>x.id===id);
+    if(!w) return;
+    if(!confirm(`Eliminare il widget "${w.name}"?`)) return;
+    clearSchedule(id);
+    state.widgets = state.widgets.filter(x=>x.id!==id);
+    saveWidgets(state.widgets);
+    logger.info('app','Widget eliminato',{id});
+    render(); initSortable();
+  }
+
+  /* Modals */
+  const modalApiKey = document.getElementById('modalApiKey');
+  const modalApis = document.getElementById('modalApis');
+  const modalWidget = document.getElementById('modalWidget');
+  function openModal(m){ m.classList.add('open'); }
+  function closeModal(m){ m.classList.remove('open'); }
+  document.querySelectorAll('[data-close]').forEach(b=> b.addEventListener('click', ()=> closeModal(b.closest('.modal-backdrop'))));
+  [modalApiKey,modalApis,modalWidget].forEach(m=> m.addEventListener('click',e=>{ if(e.target===m) closeModal(m); }));
+
+  document.getElementById('btnApiKey').addEventListener('click',()=>{
+    document.getElementById('apiKeyInput').value = state.apiKey||'';
+    document.getElementById('apiKeyShow').checked = false;
+    document.getElementById('apiKeyInput').type = 'password';
+    openModal(modalApiKey);
+  });
+  document.getElementById('apiKeyShow').addEventListener('change',e=>{
+    document.getElementById('apiKeyInput').type = e.target.checked?'text':'password';
+  });
+  document.getElementById('apiKeySave').addEventListener('click',()=>{
+    const v = document.getElementById('apiKeyInput').value.trim();
+    if(!v){ alert('Inserisci una chiave valida oppure usa "Cancella".'); return; }
+    state.apiKey = v; saveApiKey(v);
+    closeModal(modalApiKey); updateHeaderStatus(); refreshAll();
+  });
+  document.getElementById('apiKeyClear').addEventListener('click',()=>{
+    if(!confirm('Cancellare la chiave API salvata?')) return;
+    state.apiKey=''; saveApiKey('');
+    closeModal(modalApiKey); updateHeaderStatus();
+  });
+
+  /* Configuratore API */
+  const apiListEl = document.getElementById('apiList');
+  const apiListCountEl = document.getElementById('apiListCount').querySelector('span:last-child');
+  const apiEditor = document.getElementById('apiEditor');
+  const apiEditorTitle = document.getElementById('apiEditorTitle');
+  const apiNameEl = document.getElementById('apiName');
+  const apiMethodEl = document.getElementById('apiMethod');
+  const apiUrlEl = document.getElementById('apiUrl');
+  const apiPreviewEl = document.getElementById('apiPreview');
+  const apiEditDelete = document.getElementById('apiEditDelete');
+  let editingApiId = null;
+
+  document.getElementById('btnConfigApis').addEventListener('click',()=>{
+    renderApiList(); hideApiEditor(); openModal(modalApis);
+  });
+  document.getElementById('btnNewApi').addEventListener('click',()=> showApiEditor(null));
+  document.getElementById('apiEditCancel').addEventListener('click', hideApiEditor);
+  document.getElementById('apiEditSave').addEventListener('click', saveApiFromEditor);
+  document.getElementById('apiEditDelete').addEventListener('click', deleteApiFromEditor);
+  apiUrlEl.addEventListener('input', updateApiPreview);
+
+  function renderApiList(){
+    apiListEl.innerHTML = '';
+    apiListCountEl.textContent = String(state.apis.length);
+    if(state.apis.length === 0){
+      const d = document.createElement('div');
+      d.className = 'hint'; d.style.padding = '10px 0';
+      d.innerHTML = 'Nessuna API configurata. Clicca <strong>+ Nuova API</strong> per iniziare.<br>Esempio Torn: <code>https://api.torn.com/v2/user?selections=profile,bars&key={API_KEY}</code>';
+      apiListEl.appendChild(d);
+      return;
+    }
+    for(const a of state.apis){
+      const usage = state.widgets.filter(w => w.apiId === a.id).length;
+      const row = document.createElement('div');
+      row.className = 'api-row';
+      row.innerHTML = `
+        <div class="grow">
+          <div class="api-name">${esc(a.name)} <span class="method-pill">GET</span> ${usage?`<span class="method-pill" title="Widget che usano questa API">${usage} widget</span>`:''}</div>
+          <div class="api-url">${esc(buildMaskedUrl(a.url))}</div>
+        </div>
+        <button class="icon-btn" data-act="edit" title="Modifica">✎</button>
+        <button class="icon-btn" data-act="test" title="Test">▶</button>
+        <button class="icon-btn" data-act="delete" title="Elimina">🗑</button>
+      `;
+      row.querySelector('[data-act="edit"]').addEventListener('click',()=> showApiEditor(a.id));
+      row.querySelector('[data-act="delete"]').addEventListener('click',()=> deleteApi(a.id));
+      row.querySelector('[data-act="test"]').addEventListener('click',()=> testApi(a.id));
+      apiListEl.appendChild(row);
+    }
+  }
+
+  function showApiEditor(apiId){
+    editingApiId = apiId;
+    if(apiId){
+      const a = state.apis.find(x=>x.id===apiId);
+      if(!a){ logger.warn('apis','edit id inesistente',{apiId}); return; }
+      apiEditorTitle.textContent = 'Modifica API';
+      apiNameEl.value = a.name;
+      apiUrlEl.value = a.url;
+      apiMethodEl.value = a.method || 'GET';
+      apiEditDelete.style.display = '';
+    } else {
+      apiEditorTitle.textContent = 'Nuova API';
+      apiNameEl.value = '';
+      apiUrlEl.value = 'https://api.torn.com/v2/user?selections=profile,bars&key={API_KEY}';
+      apiMethodEl.value = 'GET';
+      apiEditDelete.style.display = 'none';
+    }
+    updateApiPreview();
+    apiEditor.style.display = '';
+    apiNameEl.focus();
+  }
+  function hideApiEditor(){ apiEditor.style.display='none'; editingApiId=null; }
+  function updateApiPreview(){ apiPreviewEl.value = buildMaskedUrl(apiUrlEl.value.trim()); }
+  function validateUrlInput(u){
+    if(!u) return 'URL vuoto';
+    try{
+      const url = new URL(u.replaceAll('{API_KEY}','PLACEHOLDER'));
+      if(!['http:','https:'].includes(url.protocol)) return 'Protocollo non supportato';
+    }catch(_){ return 'URL non valido'; }
+    return null;
+  }
+  function saveApiFromEditor(){
+    const name = apiNameEl.value.trim();
+    const url = apiUrlEl.value.trim();
+    const method = apiMethodEl.value || 'GET';
+    if(!name){ alert('Nome obbligatorio.'); return; }
+    const urlErr = validateUrlInput(url);
+    if(urlErr){ alert('URL non valido: '+urlErr); return; }
+    if(editingApiId){
+      const idx = state.apis.findIndex(a=>a.id===editingApiId);
+      if(idx<0){ logger.error('apis','edit id mancante',{editingApiId}); return; }
+      state.apis[idx] = { ...state.apis[idx], name, url, method };
+      logger.info('apis','API aggiornata',{id:editingApiId,name});
+    } else {
+      const a = { id: uid('api_'), name, url, method };
+      state.apis.push(a);
+      logger.info('apis','API creata',{id:a.id,name});
+    }
+    saveApis(state.apis);
+    hideApiEditor();
+    renderApiList();
+    updateHeaderStatus();
+    render(); initSortable();
+  }
+  function deleteApiFromEditor(){ if(editingApiId) deleteApi(editingApiId); }
+  function deleteApi(apiId){
+    const a = state.apis.find(x=>x.id===apiId);
+    if(!a) return;
+    const usage = state.widgets.filter(w => w.apiId === apiId).length;
+    const extra = usage ? `\n\nAttenzione: ${usage} widget usa${usage>1?'no':''} questa API e dovrà essere riconfigurato.` : '';
+    if(!confirm(`Eliminare l'API "${a.name}"?${extra}`)) return;
+    state.apis = state.apis.filter(x=>x.id!==apiId);
+    saveApis(state.apis);
+    logger.info('apis','API eliminata',{id:apiId,orphanedWidgets:usage});
+    hideApiEditor(); renderApiList(); updateHeaderStatus();
+    render(); initSortable();
+  }
+  async function testApi(apiId){
+    const a = state.apis.find(x=>x.id===apiId);
+    if(!a) return;
+    logger.info('apis','Test API',{id:apiId,name:a.name});
+    try{
+      const data = await fetchApiById(apiId, null);
+      const preview = pretty(data);
+      alert('✓ OK\n\nAnteprima risposta:\n' + preview.slice(0,500) + (preview.length>500?'\n…':''));
+    }catch(e){
+      alert('✗ Errore: '+e.message);
+    }
+  }
+
+  /* Widget editor */
+  let editingWidgetId = null;
+  const wName = document.getElementById('wName');
+  const wApiId = document.getElementById('wApiId');
+  const wApiHint = document.getElementById('wApiHint');
+  const wRefresh = document.getElementById('wRefresh');
+  const wGridWidth = document.getElementById('wGridWidth');
+  const wGridHeight = document.getElementById('wGridHeight');
+  const wDisplay = document.getElementById('wDisplay');
+  const wPath = document.getElementById('wPath');
+  const wOrientation = document.getElementById('wOrientation');
+  const wHeaderTextColor = document.getElementById('wHeaderTextColor');
+  const wHeaderTextColorHex = document.getElementById('wHeaderTextColorHex');
+  const wHeaderBgColor = document.getElementById('wHeaderBgColor');
+  const wHeaderBgColorHex = document.getElementById('wHeaderBgColorHex');
+  const wTableTextColor = document.getElementById('wTableTextColor');
+  const wTableTextColorHex = document.getElementById('wTableTextColorHex');
+  const wTableBgColor = document.getElementById('wTableBgColor');
+  const wTableBgColorHex = document.getElementById('wTableBgColorHex');
+  const wTableHeaderTextColor = document.getElementById('wTableHeaderTextColor');
+  const wTableHeaderTextColorHex = document.getElementById('wTableHeaderTextColorHex');
+  const wTableHeaderBgColor = document.getElementById('wTableHeaderBgColor');
+  const wTableHeaderBgColorHex = document.getElementById('wTableHeaderBgColorHex');
+  const widgetDeleteBtn = document.getElementById('widgetDelete');
+  const widgetSaveBtn = document.getElementById('widgetSave');
+  const wColorsReset = document.getElementById('wColorsReset');
+
+  // Field picker state (per sessione di editing)
+  const picker = {
+    available: [],     // tutti i path disponibili dalla preview
+    selected: [],      // path scelti, in ordine
+    labels: {},        // path -> etichetta custom (vuota/assente = usa il path)
+    valuesByPath: {},  // path -> valore (per anteprima nella lista "disponibili")
+    sortable: null,    // istanza Sortable per la lista selezionati
+    filter: '',
+    editingPath: null, // path attualmente in modalità rename inline
+  };
+  const availListEl = document.getElementById('availList');
+  const selListEl = document.getElementById('selList');
+  const availCountEl = document.getElementById('availCount');
+  const selCountEl = document.getElementById('selCount');
+  const availSearchEl = document.getElementById('availSearch');
+  const previewStatusEl = document.getElementById('previewStatus');
+
+  function fillApiDropdown(selectedId){
+    wApiId.innerHTML = '';
+    if(state.apis.length === 0){
+      const opt = document.createElement('option');
+      opt.value = ''; opt.textContent = '— Nessuna API configurata —';
+      wApiId.appendChild(opt); wApiId.disabled = true;
+      widgetSaveBtn.disabled = true;
+      wApiHint.innerHTML = 'Apri <strong>⚙ API</strong> dall\'header per creare almeno un\'API prima di aggiungere widget.';
+      return;
+    }
+    wApiId.disabled = false;
+    widgetSaveBtn.disabled = false;
+    for(const a of state.apis){
+      const opt = document.createElement('option');
+      opt.value = a.id; opt.textContent = a.name;
+      if(a.id === selectedId) opt.selected = true;
+      wApiId.appendChild(opt);
+    }
+    updateApiHint();
+  }
+  function updateApiHint(){
+    const a = state.apis.find(x=>x.id===wApiId.value);
+    wApiHint.textContent = a ? buildMaskedUrl(a.url) : '';
+  }
+  wApiId.addEventListener('change', ()=>{
+    updateApiHint();
+    // Cambia API => i path disponibili dalla preview precedente non sono più validi
+    picker.available = [];
+    picker.valuesByPath = {};
+    renderAvailList();
+    previewStatusEl.textContent = 'API cambiata: ricarica l\'anteprima.';
+  });
+
+  /* ---- Field picker ---- */
+  function shortPreview(v){
+    if(v === undefined) return '';
+    if(v === null) return 'null';
+    if(typeof v === 'object'){
+      const s = pretty(v);
+      return s.length > 50 ? s.slice(0,47)+'…' : s;
+    }
+    const s = String(v);
+    return s.length > 50 ? s.slice(0,47)+'…' : s;
+  }
+
+  function renderAvailList(){
+    const filter = (picker.filter||'').toLowerCase();
+    const selectedSet = new Set(picker.selected);
+    const items = picker.available
+      .filter(p => !filter || p.toLowerCase().includes(filter));
+    availCountEl.textContent = String(items.length);
+
+    if(picker.available.length === 0){
+      availListEl.innerHTML = '<div class="picker-empty">Premi <strong>↻ Carica anteprima</strong> per esplorare i campi della risposta API.<br>Oppure scrivi un path qui sotto e premi Invio.</div>'
+        + buildManualAddRow();
+      bindManualAdd();
+      return;
+    }
+    if(items.length === 0){
+      availListEl.innerHTML = '<div class="picker-empty">Nessun path corrisponde al filtro.</div>'
+        + buildManualAddRow();
+      bindManualAdd();
+      return;
+    }
+    const html = items.map(p => {
+      const sel = selectedSet.has(p) ? ' selected' : '';
+      const preview = shortPreview(picker.valuesByPath[p]);
+      return `<div class="picker-item${sel}" data-path="${esc(p)}" title="${esc(p)}">
+        <span class="pname">${esc(p)}</span>
+        ${preview ? `<span class="pval">${esc(preview)}</span>` : ''}
+        <span class="picker-x" data-act="add" title="Aggiungi">+</span>
+      </div>`;
+    }).join('') + buildManualAddRow();
+    availListEl.innerHTML = html;
+    availListEl.querySelectorAll('.picker-item[data-path]').forEach(el => {
+      el.addEventListener('click', ()=>{
+        const p = el.getAttribute('data-path');
+        if(!selectedSet.has(p)) addSelected(p);
+      });
+    });
+    bindManualAdd();
+  }
+
+  function buildManualAddRow(){
+    return `<div class="picker-item" style="border-top:1px dashed var(--border); margin-top:6px; padding-top:8px; cursor:default">
+      <input id="manualPath" type="text" placeholder="Aggiungi path manuale (es. profile.name)" style="font-size:12px; padding:6px 8px" />
+    </div>`;
+  }
+  function bindManualAdd(){
+    const inp = availListEl.querySelector('#manualPath');
+    if(!inp) return;
+    inp.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter'){
+        const v = inp.value.trim();
+        if(v){ addSelected(v); inp.value=''; }
+      }
+    });
+  }
+
+  function renderSelList(){
+    selCountEl.textContent = String(picker.selected.length);
+    if(picker.selected.length === 0){
+      selListEl.innerHTML = '<div class="picker-empty">Nessun campo selezionato. Lo widget userà la visualizzazione automatica.</div>';
+      destroySelSortable();
+      return;
+    }
+    selListEl.innerHTML = picker.selected.map(p => {
+      const preview = shortPreview(picker.valuesByPath[p]);
+      const customLabel = picker.labels[p];
+      const hasCustom = typeof customLabel === 'string' && customLabel.trim().length > 0;
+      const displayLabel = hasCustom ? customLabel : p;
+      const isEditing = picker.editingPath === p;
+
+      const labelHtml = isEditing
+        ? `<input class="rename-input" data-path="${esc(p)}" type="text" value="${esc(hasCustom ? customLabel : '')}" placeholder="${esc(p)}" />`
+        : `<span class="pname" data-path="${esc(p)}" data-act="startEdit"
+              title="${hasCustom ? esc('Path: '+p+' — clicca per rinominare') : esc('Clicca per rinominare')}"
+              style="cursor:text">${esc(displayLabel)}${hasCustom ? '' : '<span class="path-mute"></span>'}</span>`;
+
+      const subPath = hasCustom ? `<div class="picker-subpath" title="Path originale">${esc(p)}</div>` : '';
+
+      return `<div class="picker-item picker-item--sel" data-path="${esc(p)}">
+        <span class="picker-handle" title="Trascina per riordinare">⠿</span>
+        <div class="picker-label-wrap">
+          ${labelHtml}
+          ${subPath}
+        </div>
+        ${preview ? `<span class="pval" title="Valore corrente">${esc(preview)}</span>` : ''}
+        <span class="picker-x" data-act="rename" title="Rinomina">✎</span>
+        ${hasCustom ? `<span class="picker-x" data-act="resetLabel" title="Ripristina nome originale">↺</span>` : ''}
+        <span class="picker-x" data-act="remove" title="Rimuovi">✕</span>
+      </div>`;
+    }).join('');
+
+    // Click "rinomina" / "reset label" / "rimuovi"
+    selListEl.querySelectorAll('.picker-x').forEach(el => {
+      el.addEventListener('click', (ev)=>{
+        ev.stopPropagation();
+        const item = el.closest('.picker-item');
+        const p = item && item.getAttribute('data-path');
+        if(!p) return;
+        const act = el.getAttribute('data-act');
+        if(act === 'remove') removeSelected(p);
+        else if(act === 'rename') startEditLabel(p);
+        else if(act === 'resetLabel') resetLabel(p);
+      });
+    });
+    // Click sul nome → entra in modalità rename
+    selListEl.querySelectorAll('[data-act="startEdit"]').forEach(el => {
+      el.addEventListener('click', (ev)=>{
+        ev.stopPropagation();
+        const p = el.getAttribute('data-path');
+        if(p) startEditLabel(p);
+      });
+    });
+    // Bind input rename (conferma su Enter, annulla su Esc, salva su blur)
+    const inp = selListEl.querySelector('.rename-input');
+    if(inp){
+      inp.focus();
+      inp.select();
+      const commit = ()=>{
+        const p = inp.getAttribute('data-path');
+        const v = inp.value.trim();
+        commitLabel(p, v);
+      };
+      inp.addEventListener('keydown', (e)=>{
+        if(e.key === 'Enter'){ e.preventDefault(); commit(); }
+        else if(e.key === 'Escape'){ e.preventDefault(); picker.editingPath = null; renderSelList(); }
+      });
+      inp.addEventListener('blur', commit);
+    }
+
+    initSelSortable();
+  }
+
+  function startEditLabel(path){
+    picker.editingPath = path;
+    renderSelList();
+  }
+  function commitLabel(path, value){
+    if(picker.editingPath !== path) return; // race-guard
+    picker.editingPath = null;
+    if(value){
+      picker.labels[path] = value;
+      logger.info('fields','Label rinominata',{path,label:value});
+    } else {
+      // Stringa vuota = ripristino
+      if(picker.labels[path] !== undefined){
+        delete picker.labels[path];
+        logger.info('fields','Label ripristinata (input vuoto)',{path});
+      }
+    }
+    renderSelList();
+  }
+  function resetLabel(path){
+    if(picker.labels[path] === undefined) return;
+    delete picker.labels[path];
+    logger.info('fields','Label ripristinata',{path});
+    renderSelList();
+  }
+  function initSelSortable(){
+    if(typeof Sortable === 'undefined') return;
+    destroySelSortable();
+    // Se siamo in modalità rename inline, evitiamo che il drag interferisca con l'input
+    if(picker.editingPath !== null) return;
+    picker.sortable = Sortable.create(selListEl, {
+      animation: 150,
+      handle: '.picker-handle',
+      ghostClass: 'sortable-ghost',
+      dragClass: 'sortable-drag',
+      onEnd: ()=>{
+        const order = Array.from(selListEl.querySelectorAll('.picker-item[data-path]')).map(el => el.getAttribute('data-path'));
+        picker.selected = order;
+        logger.debug('fields','Riordinati selezionati',{order});
+      }
+    });
+  }
+  function destroySelSortable(){
+    if(picker.sortable){ try{ picker.sortable.destroy(); }catch(_){} picker.sortable = null; }
+  }
+  function addSelected(path){
+    if(picker.selected.includes(path)) return;
+    picker.selected.push(path);
+    logger.debug('fields','Aggiunto',{path});
+    renderAvailList();
+    renderSelList();
+  }
+  function removeSelected(path){
+    picker.selected = picker.selected.filter(p => p !== path);
+    if(picker.editingPath === path) picker.editingPath = null;
+    if(picker.labels[path] !== undefined) delete picker.labels[path];
+    logger.debug('fields','Rimosso',{path});
+    renderAvailList();
+    renderSelList();
+  }
+
+  availSearchEl.addEventListener('input', (e)=>{
+    picker.filter = e.target.value || '';
+    renderAvailList();
+  });
+  document.getElementById('btnClearSelected').addEventListener('click', ()=>{
+    if(picker.selected.length === 0) return;
+    if(!confirm('Svuotare la lista dei campi selezionati? (verranno persi anche i nomi personalizzati)')) return;
+    picker.selected = [];
+    picker.labels = {};
+    picker.editingPath = null;
+    logger.info('fields','Selezionati svuotati');
+    renderAvailList(); renderSelList();
+  });
+
+  document.getElementById('btnLoadPreview').addEventListener('click', loadPreviewIntoPicker);
+
+  // Color sync handlers
+  [wHeaderTextColor, wHeaderBgColor, wTableTextColor, wTableBgColor, wTableHeaderTextColor, wTableHeaderBgColor].forEach((colorInput, idx) => {
+    colorInput.addEventListener('input', (e) => {
+      const hexInputs = [wHeaderTextColorHex, wHeaderBgColorHex, wTableTextColorHex, wTableBgColorHex, wTableHeaderTextColorHex, wTableHeaderBgColorHex];
+      hexInputs[idx].value = e.target.value.toUpperCase();
+    });
+  });
+  [wHeaderTextColorHex, wHeaderBgColorHex, wTableTextColorHex, wTableBgColorHex, wTableHeaderTextColorHex, wTableHeaderBgColorHex].forEach((hexInput, idx) => {
+    hexInput.addEventListener('input', (e) => {
+      let val = e.target.value.trim();
+      if(!val.startsWith('#')) val = '#' + val;
+      if(/^#[0-9a-fA-F]{6}$/.test(val)){
+        const colorInputs = [wHeaderTextColor, wHeaderBgColor, wTableTextColor, wTableBgColor, wTableHeaderTextColor, wTableHeaderBgColor];
+        colorInputs[idx].value = val;
+      }
+    });
+  });
+  
+  wColorsReset.addEventListener('click', () => {
+    wHeaderTextColor.value = '#00ff41';
+    wHeaderTextColorHex.value = '#00ff41';
+    wHeaderBgColor.value = '#0d0d0d';
+    wHeaderBgColorHex.value = '#0d0d0d';
+    wTableTextColor.value = '#00ff41';
+    wTableTextColorHex.value = '#00ff41';
+    wTableBgColor.value = '#0d0d0d';
+    wTableBgColorHex.value = '#0d0d0d';
+    wTableHeaderTextColor.value = '#00ff41';
+    wTableHeaderTextColorHex.value = '#00ff41';
+    wTableHeaderBgColor.value = '#1a1a1a';
+    wTableHeaderBgColorHex.value = '#1a1a1a';
+  });
+
+  async function loadPreviewIntoPicker(){
+    const apiId = wApiId.value;
+    const api = state.apis.find(a => a.id === apiId);
+    if(!api){ alert('Seleziona un\'API valida prima di caricare l\'anteprima.'); return; }
+    previewStatusEl.textContent = 'Caricamento…';
+    logger.info('fields','Load preview',{apiId, name:api.name});
+    try{
+      const raw = await fetchApiById(apiId, null);
+      // Applica il path di estrazione corrente, se valorizzato
+      const path = wPath.value.trim();
+      const subset = path ? extractPath(raw, path) : raw;
+      if(subset === undefined){
+        previewStatusEl.textContent = `Path "${path}" non trovato nella risposta.`;
+        picker.available = []; picker.valuesByPath = {};
+        renderAvailList();
+        return;
+      }
+      const paths = enumeratePaths(subset);
+      // Mappa path -> valore per la preview testuale
+      const map = {};
+      for(const p of paths){
+        try { map[p] = getByDotPath(subset, p); } catch(_){}
+      }
+      picker.available = paths;
+      picker.valuesByPath = map;
+      previewStatusEl.textContent = `${paths.length} campo/i disponibili.`;
+      logger.info('fields','Preview pronta',{paths:paths.length});
+      renderAvailList();
+      renderSelList(); // aggiorna anche le anteprime dei selezionati
+    }catch(e){
+      previewStatusEl.textContent = 'Errore: '+e.message;
+      logger.error('fields','Preview fallita',{error:String(e)});
+    }
+  }
+
+  function openWidgetEditor(id){
+    if(state.apis.length === 0 && !id){
+      alert('Prima configura almeno un\'API (pulsante ⚙ API).');
+      return;
+    }
+    editingWidgetId = id;
+    // Reset stato picker
+    picker.available = [];
+    picker.valuesByPath = {};
+    picker.filter = '';
+    picker.editingPath = null;
+    availSearchEl.value = '';
+    previewStatusEl.textContent = '';
+
+    if(id){
+      const w = state.widgets.find(x=>x.id===id);
+      if(!w) return;
+      document.getElementById('widgetModalTitle').textContent = 'Modifica widget';
+      widgetDeleteBtn.style.display = '';
+      wName.value = w.name || '';
+      fillApiDropdown(w.apiId);
+      wRefresh.value = w.refresh ?? 60;
+      wGridWidth.value = String(w.gridW || 2);
+      wGridHeight.value = String(w.gridH || 30);
+      wDisplay.value = w.display || 'auto';
+      wPath.value = w.path || '';
+      wOrientation.value = w.orientation === 'horizontal' ? 'horizontal' : 'vertical';
+      // Carica colori personalizzati
+      const c = w.colors || {};
+      wHeaderTextColor.value = c.headerText || '#00ff41';
+      wHeaderTextColorHex.value = c.headerText || '#00ff41';
+      wHeaderBgColor.value = c.headerBg || '#0d0d0d';
+      wHeaderBgColorHex.value = c.headerBg || '#0d0d0d';
+      wTableTextColor.value = c.tableText || '#00ff41';
+      wTableTextColorHex.value = c.tableText || '#00ff41';
+      wTableBgColor.value = c.tableBg || '#0d0d0d';
+      wTableBgColorHex.value = c.tableBg || '#0d0d0d';
+      wTableHeaderTextColor.value = c.tableHeaderText || '#00ff41';
+      wTableHeaderTextColorHex.value = c.tableHeaderText || '#00ff41';
+      wTableHeaderBgColor.value = c.tableHeaderBg || '#1a1a1a';
+      wTableHeaderBgColorHex.value = c.tableHeaderBg || '#1a1a1a';
+      picker.selected = Array.isArray(w.fields) ? w.fields.slice() : [];
+      // Carica labels custom (clone difensivo: solo voci stringa non vuote)
+      picker.labels = {};
+      if(w.fieldLabels && typeof w.fieldLabels === 'object'){
+        for(const k of Object.keys(w.fieldLabels)){
+          const v = w.fieldLabels[k];
+          if(typeof v === 'string' && v.trim()) picker.labels[k] = v;
+        }
+      }
+    } else {
+      document.getElementById('widgetModalTitle').textContent = 'Nuovo widget';
+      widgetDeleteBtn.style.display = 'none';
+      wName.value = '';
+      fillApiDropdown(state.apis[0] && state.apis[0].id);
+      wRefresh.value = 60;
+      wGridWidth.value = '2';
+      wGridHeight.value = '30';
+      wDisplay.value = 'auto';
+      wPath.value = '';
+      wOrientation.value = 'vertical';
+      // Reset colors to default Matrix colors
+      wHeaderTextColor.value = '#00ff41';
+      wHeaderTextColorHex.value = '#00ff41';
+      wHeaderBgColor.value = '#0d0d0d';
+      wHeaderBgColorHex.value = '#0d0d0d';
+      wTableTextColor.value = '#00ff41';
+      wTableTextColorHex.value = '#00ff41';
+      wTableBgColor.value = '#0d0d0d';
+      wTableBgColorHex.value = '#0d0d0d';
+      wTableHeaderTextColor.value = '#00ff41';
+      wTableHeaderTextColorHex.value = '#00ff41';
+      wTableHeaderBgColor.value = '#1a1a1a';
+      wTableHeaderBgColorHex.value = '#1a1a1a';
+      picker.selected = [];
+      picker.labels = {};
+    }
+    renderAvailList();
+    renderSelList();
+    openModal(modalWidget);
+  }
+
+  document.getElementById('btnAddWidget').addEventListener('click',()=> openWidgetEditor(null));
+  widgetSaveBtn.addEventListener('click',()=>{
+    const apiId = wApiId.value;
+    if(!apiId){ alert('Seleziona un\'API configurata.'); return; }
+    if(!state.apis.some(a=>a.id===apiId)){ alert('API non valida.'); return; }
+    // Costruisco fieldLabels filtrando solo i path effettivamente selezionati
+    const fieldsArr = picker.selected.slice();
+    const fieldLabelsObj = {};
+    for(const p of fieldsArr){
+      const v = picker.labels[p];
+      if(typeof v === 'string' && v.trim()) fieldLabelsObj[p] = v;
+    }
+    const data = {
+      name: wName.value.trim() || 'Widget senza nome',
+      apiId,
+      refresh: Math.max(0, Number(wRefresh.value)||0),
+      display: wDisplay.value,
+      path: wPath.value.trim(),
+      fields: fieldsArr,
+      fieldLabels: fieldLabelsObj,
+      orientation: wOrientation.value === 'horizontal' ? 'horizontal' : 'vertical',
+      gridW: Math.max(1, Math.min(6, Number(wGridWidth.value) || 2)),
+      gridH: Math.max(1, Number(wGridHeight.value) || 30),
+      colors: {
+        headerText: wHeaderTextColor.value || '#00ff41',
+        headerBg: wHeaderBgColor.value || '#0d0d0d',
+        tableText: wTableTextColor.value || '#00ff41',
+        tableBg: wTableBgColor.value || '#0d0d0d',
+        tableHeaderText: wTableHeaderTextColor.value || '#00ff41',
+        tableHeaderBg: wTableHeaderBgColor.value || '#1a1a1a',
+      },
+    };
+    // Se è un nuovo widget, assegna posizione di default
+    if(!editingWidgetId){
+      data.gridX = 0;
+      data.gridY = state.widgets.length > 0 ? Math.max(...state.widgets.map(w => (w.gridY || 0) + (w.gridH || 8))) + 1 : 0;
+    }
+    if(editingWidgetId){
+      const idx = state.widgets.findIndex(x=>x.id===editingWidgetId);
+      if(idx>=0){
+        state.widgets[idx] = { ...state.widgets[idx], ...data };
+        logger.info('app','Widget aggiornato',{id:editingWidgetId,fields:data.fields.length,labels:Object.keys(data.fieldLabels).length,orientation:data.orientation,customWidth:data.customWidth,customHeight:data.customHeight});
+      }
+    } else {
+      const w = { id: uid('w_'), ...data };
+      state.widgets.push(w);
+      logger.info('app','Widget creato',{id:w.id,name:w.name,fields:data.fields.length,labels:Object.keys(data.fieldLabels).length,orientation:data.orientation,customWidth:data.customWidth,customHeight:data.customHeight});
+    }
+    saveWidgets(state.widgets);
+    destroySelSortable();
+    closeModal(modalWidget);
+    render(); initSortable();
+  });
+  widgetDeleteBtn.addEventListener('click',()=>{
+    if(!editingWidgetId) return;
+    const id = editingWidgetId;
+    destroySelSortable();
+    closeModal(modalWidget);
+    deleteWidget(id);
+  });
+
+  /* Sortable - disabled in favor of grid-based dragging */
+  let sortable = null;
+  function initSortable(){
+    // Sortable disabilitato: usiamo sistema custom di drag basato su griglia
+    if(sortable){ try{ sortable.destroy(); }catch(_){} sortable = null; }
+  }
+
+  /* Import/Export */
+  document.getElementById('btnExport').addEventListener('click',()=>{
+    const payload = { schema: SCHEMA_VERSION, exportedAt: new Date().toISOString(), apis: state.apis, widgets: state.widgets };
+    const blob = new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'torn-dashboard-config.json'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    logger.info('app','Config esportata');
+  });
+  document.getElementById('btnImport').addEventListener('click',()=> document.getElementById('fileImport').click());
+  document.getElementById('fileImport').addEventListener('change', async (e)=>{
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    try{
+      const text = await file.text();
+      const obj = JSON.parse(text);
+      if(!obj || typeof obj!=='object') throw new Error('File non valido');
+      if(obj.schema !== SCHEMA_VERSION) throw new Error(`Schema ${obj.schema} incompatibile (atteso ${SCHEMA_VERSION})`);
+      const apis = Array.isArray(obj.apis) ? obj.apis.filter(validateApi) : [];
+      const widgets = Array.isArray(obj.widgets) ? obj.widgets.filter(validateWidget) : [];
+      const apiIds = new Set(apis.map(a=>a.id));
+      const widgetsClean = widgets.filter(w => apiIds.has(w.apiId));
+      if(!confirm(`Importare ${apis.length} API e ${widgetsClean.length} widget? Sostituiranno la configurazione attuale.`)) return;
+      state.widgets.forEach(w=> clearSchedule(w.id));
+      state.apis = apis; saveApis(state.apis);
+      state.widgets = widgetsClean; saveWidgets(state.widgets);
+      render(); initSortable();
+      logger.info('app','Config importata',{apis:apis.length,widgets:widgetsClean.length});
+    }catch(err){
+      logger.error('app','Import fallito',{error:String(err)});
+      alert('Import fallito: '+err.message);
+    }finally{ e.target.value=''; }
+  });
+
+  /* Header actions */
+  document.getElementById('btnRefreshAll').addEventListener('click', refreshAll);
+  document.getElementById('btnToggleDebug').addEventListener('click',()=>{
+    const d = document.getElementById('debug');
+    d.classList.toggle('open');
+    state.ui.debugOpen = d.classList.contains('open'); saveUI(state.ui);
+  });
+  document.getElementById('btnCloseDebug').addEventListener('click',()=>{
+    document.getElementById('debug').classList.remove('open');
+    state.ui.debugOpen = false; saveUI(state.ui);
+  });
+  document.getElementById('btnClearLogs').addEventListener('click',()=>{
+    logs.length=0; document.getElementById('debugBody').innerHTML='';
+  });
+
+  function updateHeaderStatus(){
+    const s = document.getElementById('apiStatus');
+    const t = document.getElementById('apiStatusText');
+    s.classList.remove('ok','err');
+    if(state.apiKey){
+      s.classList.add('ok');
+      t.textContent = 'API key attiva ('+state.apiKey.slice(0,3)+'…'+state.apiKey.slice(-2)+')';
+    } else {
+      t.textContent = 'API key mancante';
+    }
+    const n = state.apis.length;
+    document.getElementById('apisCountText').textContent = `${n} API configurat${n===1?'a':'e'}`;
+  }
+
+  /* Boot */
+  // Inizializza larghezza colonna griglia basata su container
+  function initGridDimensions(){
+    const containerWidth = grid.offsetWidth;
+    GRID_COL_WIDTH = containerWidth / GRID_COLS;
+    logger.debug('grid','Grid dimensions',{cols:GRID_COLS,colWidth:GRID_COL_WIDTH,rowHeight:GRID_ROW_HEIGHT});
+  }
+  
+  logger.info('app','Boot',{schema:SCHEMA_VERSION,apis:state.apis.length,widgets:state.widgets.length,hasKey:!!state.apiKey});
+  if(state.ui.debugOpen) document.getElementById('debug').classList.add('open');
+  render();
+  initGridDimensions();
+  initSortable();
+  updateHeaderStatus();
+  if(!state.apiKey){
+    logger.warn('app','API key assente, apro modale');
+    setTimeout(()=> document.getElementById('btnApiKey').click(), 300);
+  }
+})();
+</script>
+</body>
+</html>
